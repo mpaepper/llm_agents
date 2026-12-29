@@ -1,23 +1,28 @@
 import os
 
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from openai import OpenAI
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])  # Credentials setup
 
 
 class ChatLLM(BaseModel):
-    model: str = 'gpt-3.5-turbo'
-    temperature: float = 0.0
+    model: str = 'gpt-5.6-terra'
+    # Only sent when set, because reasoning models can reject a custom temperature
+    temperature: Optional[float] = None
 
     def generate(self, prompt: str, stop: List[str] = None):
+        options = {} if self.temperature is None else {"temperature": self.temperature}
         response = client.chat.completions.create(
             model=self.model,
             messages=[{"role": "user", "content": prompt}],
-            temperature=self.temperature,
-            stop=stop
+            **options
         )
-        return response.choices[0].message.content
+        text = response.choices[0].message.content
+        # Cut here instead of sending `stop`, because some newer models don't support it
+        for pattern in stop or []:
+            text = text.split(pattern)[0]
+        return text
 
 if __name__ == '__main__':
     llm = ChatLLM()
